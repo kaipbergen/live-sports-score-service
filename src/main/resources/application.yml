@@ -38,9 +38,11 @@ app:
     match-events-topic: match-events
     consumer-retry:
       # total attempts (including the first) before a record is published to
-      # the "<topic>.DLT" dead letter topic
+      # the "<topic>-dlt" dead letter topic
       max-attempts: 3
-      backoff-ms: 1000
+      initial-backoff-ms: 500
+      backoff-multiplier: 2.0
+      max-backoff-ms: 5000
   security:
     max-request-size-bytes: 2097152
 

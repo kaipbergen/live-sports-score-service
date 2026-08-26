@@ -20,7 +20,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 
 ## Kafka & consumer resilience
 - [x] Dead letter topic for events that fail processing after N retries (Day 4, 2026-08-26)
-- [ ] Consumer retry with exponential backoff before routing to the dead letter topic
+- [x] Consumer retry with exponential backoff before routing to the dead letter topic (Day 4, 2026-08-26)
 - [ ] Manual ack mode with explicit offset commit only after a successful DB write
 - [ ] Consumer lag exposed via a custom Actuator/metrics endpoint
 - [ ] Graceful consumer shutdown draining in-flight messages before exit

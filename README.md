@@ -114,8 +114,8 @@ mvn test
 - **`ErrorHandlingDeserializer`** — a poison message (malformed JSON) doesn't send the
   consumer into an infinite retry loop.
 - **Dead letter topic** — a record that keeps failing processing (e.g. a transient DB
-  issue) is retried 3 times with a fixed 1s backoff, then published to
-  `match-events-dlt` instead of blocking the partition forever.
+  issue) is retried up to 3 times with exponential backoff (500ms, 1s, capped at 5s),
+  then published to `match-events-dlt` instead of blocking the partition forever.
 - **`202 Accepted` instead of `200`** — the API is honest that the event was *accepted*,
   not applied yet; the state becomes consistent asynchronously (eventual consistency).
 - Records for DTOs, constructor injection everywhere, `open-in-view: false`.
