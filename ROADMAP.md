@@ -22,7 +22,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [x] Dead letter topic for events that fail processing after N retries (Day 4, 2026-08-26)
 - [x] Consumer retry with exponential backoff before routing to the dead letter topic (Day 4, 2026-08-26)
 - [ ] Manual ack mode with explicit offset commit only after a successful DB write
-- [ ] Consumer lag exposed via a custom Actuator/metrics endpoint
+- [x] Consumer lag exposed via a custom Actuator/metrics endpoint (Day 4, 2026-08-26)
 - [ ] Graceful consumer shutdown draining in-flight messages before exit
 - [ ] Transactional outbox pattern for the producer side, replacing the direct Kafka send in the request thread
 - [ ] Partition-aware horizontal scaling smoke test (two consumer instances, same group)

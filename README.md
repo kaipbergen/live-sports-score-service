@@ -125,4 +125,5 @@ mvn test
 - Flyway migrations instead of `ddl-auto: update`.
 - WebSocket/SSE so clients get score updates pushed instead of polling.
 - A score cache (Redis) for hot matches.
-- Metrics (Micrometer + Prometheus) and consumer lag tracing.
+- Prometheus-scrapable Micrometer metrics for event processing throughput/latency
+  (consumer lag itself is already exposed at `/actuator/metrics/kafka.consumer.lag`).

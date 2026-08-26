@@ -366,6 +366,30 @@ class LiveScoreIntegrationTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void consumerLagMetricIsExposedAndSettlesToZeroAfterProcessing() {
+        ResponseEntity<MatchResponse> created = rest.postForEntity(
+                "/matches",
+                new CreateMatchRequest("Metrics Home", "Metrics Away", Instant.now()),
+                MatchResponse.class);
+        Long matchId = created.getBody().id();
+        publish(matchId, new CreateEventRequest(EventType.MATCH_STARTED, null, null, 0));
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+                assertThat(getEvents(matchId).content()).hasSize(1));
+
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            ResponseEntity<Map<String, Object>> response = rest.exchange(
+                    "/actuator/metrics/kafka.consumer.lag", HttpMethod.GET, null,
+                    new ParameterizedTypeReference<Map<String, Object>>() {});
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+            List<Map<String, Object>> measurements =
+                    (List<Map<String, Object>>) response.getBody().get("measurements");
+            double value = ((Number) measurements.get(0).get("value")).doubleValue();
+            assertThat(value).isZero();
+        });
+    }
+
+    @Test
     void eventForUnknownMatchReturns404() {
         ResponseEntity<String> response = rest.postForEntity(
                 "/matches/999999/events",
