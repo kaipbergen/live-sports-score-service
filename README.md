@@ -116,6 +116,9 @@ mvn test
 - **Dead letter topic** — a record that keeps failing processing (e.g. a transient DB
   issue) is retried up to 3 times with exponential backoff (500ms, 1s, capped at 5s),
   then published to `match-events-dlt` instead of blocking the partition forever.
+- **Manual offset commit** — `ack-mode: manual_immediate`; the consumer only
+  acknowledges a record after `MatchEventProcessor.process` returns successfully, so
+  a crash between the DB write and the commit replays the record instead of losing it.
 - **`202 Accepted` instead of `200`** — the API is honest that the event was *accepted*,
   not applied yet; the state becomes consistent asynchronously (eventual consistency).
 - Records for DTOs, constructor injection everywhere, `open-in-view: false`.
