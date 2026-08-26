@@ -36,6 +36,11 @@ spring:
 app:
   kafka:
     match-events-topic: match-events
+    consumer-retry:
+      # total attempts (including the first) before a record is published to
+      # the "<topic>.DLT" dead letter topic
+      max-attempts: 3
+      backoff-ms: 1000
   security:
     max-request-size-bytes: 2097152
 

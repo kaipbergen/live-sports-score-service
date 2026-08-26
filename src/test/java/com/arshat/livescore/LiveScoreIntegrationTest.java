@@ -8,12 +8,17 @@ import com.arshat.livescore.dto.CreateEventRequest;
 import com.arshat.livescore.dto.CreateMatchRequest;
 import com.arshat.livescore.dto.EventAcceptedResponse;
 import com.arshat.livescore.dto.EventResponse;
+import com.arshat.livescore.dto.MatchEventMessage;
 import com.arshat.livescore.dto.MatchResponse;
 import com.arshat.livescore.dto.PageResponse;
 import com.arshat.livescore.dto.ScoreResponse;
 import com.arshat.livescore.dto.UpdateMatchStatusRequest;
 import com.arshat.livescore.domain.Match;
 import com.arshat.livescore.repository.MatchRepository;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,6 +30,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -33,8 +39,10 @@ import org.testcontainers.containers.PostgreSQLContainer;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -62,6 +70,9 @@ class LiveScoreIntegrationTest {
 
     @Autowired
     private MatchRepository matchRepository;
+
+    @Autowired
+    private KafkaTemplate<String, MatchEventMessage> kafkaTemplate;
 
     @Test
     void staleMatchUpdateFailsOptimisticLock() {
@@ -319,6 +330,39 @@ class LiveScoreIntegrationTest {
 
         PageResponse<MatchResponse> allMatches = getMatches(null, 0, 500);
         assertThat(allMatches.content()).extracting(MatchResponse::id).filteredOn(matchId::equals).hasSize(1);
+    }
+
+    @Test
+    void eventThatKeepsFailingProcessingIsRoutedToDeadLetterTopic() {
+        ResponseEntity<MatchResponse> created = rest.postForEntity(
+                "/matches",
+                new CreateMatchRequest("DLQ Home", "DLQ Away", Instant.now()),
+                MatchResponse.class);
+        Long matchId = created.getBody().id();
+        // Delete the match after acceptance so the consumer's DB lookup fails on
+        // every retry, forcing the record to exhaust its attempts.
+        rest.delete("/matches/{id}", matchId);
+
+        UUID eventId = UUID.randomUUID();
+        MatchEventMessage message = new MatchEventMessage(
+                eventId, matchId, EventType.MATCH_STARTED, null, null, 0, Instant.now());
+        kafkaTemplate.send("match-events", matchId.toString(), message);
+
+        Map<String, Object> consumerProps = new HashMap<>();
+        consumerProps.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers());
+        consumerProps.put(ConsumerConfig.GROUP_ID_CONFIG, "dlt-test-" + UUID.randomUUID());
+        consumerProps.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        consumerProps.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+        consumerProps.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+
+        try (KafkaConsumer<String, String> dltConsumer = new KafkaConsumer<>(consumerProps)) {
+            dltConsumer.subscribe(List.of("match-events-dlt"));
+            await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
+                ConsumerRecords<String, String> records = dltConsumer.poll(Duration.ofMillis(500));
+                assertThat(records.count()).isGreaterThan(0);
+                assertThat(records.iterator().next().value()).contains(eventId.toString());
+            });
+        }
     }
 
     @Test

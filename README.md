@@ -113,6 +113,9 @@ mvn test
   (e.g. during a consumer group rebalance).
 - **`ErrorHandlingDeserializer`** — a poison message (malformed JSON) doesn't send the
   consumer into an infinite retry loop.
+- **Dead letter topic** — a record that keeps failing processing (e.g. a transient DB
+  issue) is retried 3 times with a fixed 1s backoff, then published to
+  `match-events-dlt` instead of blocking the partition forever.
 - **`202 Accepted` instead of `200`** — the API is honest that the event was *accepted*,
   not applied yet; the state becomes consistent asynchronously (eventual consistency).
 - Records for DTOs, constructor injection everywhere, `open-in-view: false`.
@@ -120,7 +123,6 @@ mvn test
 ## What I'd add next
 
 - Flyway migrations instead of `ddl-auto: update`.
-- A dead letter topic for messages that fail processing.
 - WebSocket/SSE so clients get score updates pushed instead of polling.
 - A score cache (Redis) for hot matches.
 - Metrics (Micrometer + Prometheus) and consumer lag tracing.

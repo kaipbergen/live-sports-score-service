@@ -16,4 +16,13 @@ public class KafkaTopicConfig {
                 .replicas(1)
                 .build();
     }
+
+    @Bean
+    public NewTopic matchEventsDeadLetterTopic(@Value("${app.kafka.match-events-topic}") String topic) {
+        // Spring Kafka's DeadLetterPublishingRecoverer defaults to "<topic>-dlt".
+        return TopicBuilder.name(topic + "-dlt")
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
 }

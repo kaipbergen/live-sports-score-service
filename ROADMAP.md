@@ -19,7 +19,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [x] Optimistic concurrency (@Version) on Match and Score alongside the existing SELECT FOR UPDATE (Day 3, 2026-08-20)
 
 ## Kafka & consumer resilience
-- [ ] Dead letter topic for events that fail processing after N retries
+- [x] Dead letter topic for events that fail processing after N retries (Day 4, 2026-08-26)
 - [ ] Consumer retry with exponential backoff before routing to the dead letter topic
 - [ ] Manual ack mode with explicit offset commit only after a successful DB write
 - [ ] Consumer lag exposed via a custom Actuator/metrics endpoint
