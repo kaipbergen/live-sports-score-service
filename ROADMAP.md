@@ -31,7 +31,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [ ] Flyway migrations replacing `ddl-auto: update`
 - [x] Indexes on Match(status) and Event(match_id, external_id) for query performance (Day 2, 2026-08-17)
 - [x] created_at/updated_at audit columns on Match and Score (Day 2, 2026-08-17)
-- [ ] Repository-level pagination (Pageable) wired through the API layer
+- [x] Repository-level pagination (Pageable) wired through the API layer (Day 4, 2026-08-26)
 
 ## Real-time delivery
 - [ ] WebSocket/SSE endpoint pushing live score updates instead of polling
@@ -77,3 +77,11 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [ ] Minimal admin UI (static HTML hitting /matches and /matches/{id}/score)
 - [ ] Generalize EventType/domain model beyond football (configurable sport profiles)
 - [ ] Final day: 300-day program retrospective + updated architecture doc
+
+## Notes
+- Day 4 (2026-08-26): Checked off "Repository-level pagination (Pageable)
+  wired through the API layer" as already-done — MatchController already
+  builds a PageRequest from page/size query params and passes it through
+  MatchService to MatchRepository/EventRepository's Page<> query methods,
+  mapped back via PageResponse. No new work needed; the item just hadn't
+  been marked.
