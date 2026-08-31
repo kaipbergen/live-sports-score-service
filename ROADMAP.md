@@ -57,7 +57,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [ ] docker-compose healthchecks for Postgres and Kafka dependencies
 - [x] Makefile with common dev commands (run, test, docker-up) (Day 3, 2026-08-20)
 - [ ] CONTRIBUTING.md
-- [ ] LICENSE file (MIT) if missing
+- [x] LICENSE file (MIT) if missing (Day 5, 2026-08-31)
 - [ ] CODEOWNERS file
 
 ## Security & reliability
