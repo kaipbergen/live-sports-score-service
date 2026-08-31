@@ -47,6 +47,9 @@ app:
       initial-backoff-ms: 500
       backoff-multiplier: 2.0
       max-backoff-ms: 5000
+    # How long container.stop() waits, on shutdown, for the consumer thread to
+    # finish processing + acking whatever record it's currently on.
+    consumer-shutdown-timeout-ms: 10000
   security:
     max-request-size-bytes: 2097152
 
