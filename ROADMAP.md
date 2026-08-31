@@ -58,7 +58,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [x] Makefile with common dev commands (run, test, docker-up) (Day 3, 2026-08-20)
 - [ ] CONTRIBUTING.md
 - [x] LICENSE file (MIT) if missing (Day 5, 2026-08-31)
-- [ ] CODEOWNERS file
+- [x] CODEOWNERS file (Day 5, 2026-08-31)
 
 ## Security & reliability
 - [ ] Rate limiting per client IP on POST /matches/{id}/events
