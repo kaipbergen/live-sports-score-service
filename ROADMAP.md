@@ -48,7 +48,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [ ] Contract test for MatchResponse/ScoreResponse/EventResponse DTO stability
 - [ ] Load test script (k6 or Gatling) exercising POST /matches/{id}/events concurrently
 - [ ] Chaos test: kill the Kafka broker mid-publish, verify the API still responds and the event is retried/DLQ'd
-- [ ] Test coverage reporting via JaCoCo
+- [x] Test coverage reporting via JaCoCo (Day 5, 2026-08-31)
 
 ## CI/CD & devex
 - [ ] GitHub Actions CI (mvn test on push, using Testcontainers)
