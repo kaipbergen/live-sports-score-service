@@ -9,7 +9,10 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: update
+      # Flyway (db/migration/) owns the schema; Hibernate only verifies its
+      # entity mappings match what Flyway created, instead of auto-altering
+      # tables at startup.
+      ddl-auto: validate
     open-in-view: false
     properties:
       hibernate:

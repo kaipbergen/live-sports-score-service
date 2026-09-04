@@ -28,7 +28,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [ ] Partition-aware horizontal scaling smoke test (two consumer instances, same group)
 
 ## Persistence
-- [ ] Flyway migrations replacing `ddl-auto: update`
+- [x] Flyway migrations replacing `ddl-auto: update` (Day 6, 2026-09-04)
 - [x] Indexes on Match(status) and Event(match_id, external_id) for query performance (Day 2, 2026-08-17)
 - [x] created_at/updated_at audit columns on Match and Score (Day 2, 2026-08-17)
 - [x] Repository-level pagination (Pageable) wired through the API layer (Day 4, 2026-08-26)
@@ -85,3 +85,13 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
   MatchService to MatchRepository/EventRepository's Page<> query methods,
   mapped back via PageResponse. No new work needed; the item just hadn't
   been marked.
+- Day 6 (2026-09-04): While adding Flyway, found the local dev Postgres
+  schema had drifted from the entity model - `ddl-auto: update` had
+  silently failed to add the NOT NULL `updated_at` columns on `matches`/
+  `scores` once those tables held rows (Postgres rejects adding a NOT
+  NULL column with no default to a non-empty table; Hibernate logs the
+  failure but doesn't fail startup). Concrete case for why this item was
+  worth doing: `ddl-auto: update` can leave the live schema silently out
+  of sync with the code. V1__init_schema.sql matches the current entity
+  mappings exactly, verified via the Testcontainers suite (fresh DB each
+  run) with `ddl-auto: validate`.
