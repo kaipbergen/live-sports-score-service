@@ -21,7 +21,10 @@ import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.web.server.Shutdown;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.core.ParameterizedTypeReference;
@@ -73,6 +76,22 @@ class LiveScoreIntegrationTest {
 
     @Autowired
     private KafkaTemplate<String, MatchEventMessage> kafkaTemplate;
+
+    @Autowired
+    private ServerProperties serverProperties;
+
+    @Value("${spring.lifecycle.timeout-per-shutdown-phase}")
+    private Duration shutdownTimeout;
+
+    @Test
+    void serverIsConfiguredToShutDownGracefully() {
+        // On shutdown, Spring Boot stops accepting new HTTP connections but
+        // lets in-flight requests finish (up to shutdownTimeout) instead of
+        // cutting them off mid-response - only takes effect with this
+        // config, otherwise the connector shuts down immediately.
+        assertThat(serverProperties.getShutdown()).isEqualTo(Shutdown.GRACEFUL);
+        assertThat(shutdownTimeout).isEqualTo(Duration.ofSeconds(20));
+    }
 
     @Test
     void staleMatchUpdateFailsOptimisticLock() {

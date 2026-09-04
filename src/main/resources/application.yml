@@ -1,6 +1,15 @@
+server:
+  # On shutdown, stop accepting new HTTP connections but let in-flight
+  # requests finish (up to spring.lifecycle.timeout-per-shutdown-phase)
+  # instead of cutting them off mid-response.
+  shutdown: graceful
+
 spring:
   application:
     name: live-score-service
+
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
 
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:livescore}
