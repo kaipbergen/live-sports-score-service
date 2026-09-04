@@ -54,7 +54,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [ ] GitHub Actions CI (mvn test on push, using Testcontainers)
 - [ ] CI job matrix testing against two Java LTS versions (21 and latest)
 - [x] .dockerignore file to shrink build context (Day 3, 2026-08-20)
-- [ ] docker-compose healthchecks for Postgres and Kafka dependencies
+- [x] docker-compose healthchecks for Postgres and Kafka dependencies (Day 6, 2026-09-04)
 - [x] Makefile with common dev commands (run, test, docker-up) (Day 3, 2026-08-20)
 - [ ] CONTRIBUTING.md
 - [x] LICENSE file (MIT) if missing (Day 5, 2026-08-31)
@@ -95,3 +95,11 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
   of sync with the code. V1__init_schema.sql matches the current entity
   mappings exactly, verified via the Testcontainers suite (fresh DB each
   run) with `ddl-auto: validate`.
+- Day 6 (2026-09-04): Checked off "docker-compose healthchecks for
+  Postgres and Kafka dependencies" as already-done - docker-compose.yml
+  already had pg_isready/kafka-broker-api-versions healthchecks and
+  `app` already gated on both via `condition: service_healthy`. Added
+  scripts/verify_compose_health.sh as the accompanying verification
+  (checks the healthcheck blocks exist in config and, if the stack is
+  running, that both containers actually report healthy) since none
+  existed before.
