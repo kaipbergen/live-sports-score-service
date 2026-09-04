@@ -9,15 +9,22 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 21: the project's compiler release target. 25: the next LTS after
+        # 21, released 2025-09 - catches runtime differences on a newer JVM
+        # even though bytecode is still compiled for release 21.
+        java-version: ["21", "25"]
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 21
+      - name: Set up JDK ${{ matrix.java-version }}
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: ${{ matrix.java-version }}
           cache: maven
 
       # Testcontainers needs a Docker daemon - already present on

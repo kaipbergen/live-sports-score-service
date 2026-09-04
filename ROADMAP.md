@@ -52,7 +52,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 
 ## CI/CD & devex
 - [x] GitHub Actions CI (mvn test on push, using Testcontainers) (Day 6, 2026-09-04)
-- [ ] CI job matrix testing against two Java LTS versions (21 and latest)
+- [x] CI job matrix testing against two Java LTS versions (21 and latest) (Day 6, 2026-09-04)
 - [x] .dockerignore file to shrink build context (Day 3, 2026-08-20)
 - [x] docker-compose healthchecks for Postgres and Kafka dependencies (Day 6, 2026-09-04)
 - [x] Makefile with common dev commands (run, test, docker-up) (Day 3, 2026-08-20)
