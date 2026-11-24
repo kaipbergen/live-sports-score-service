@@ -45,7 +45,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [x] /actuator/info populated with build/version metadata (Day 2, 2026-08-17)
 
 ## Testing
-- [ ] Contract test for MatchResponse/ScoreResponse/EventResponse DTO stability
+- [x] Contract test for MatchResponse/ScoreResponse/EventResponse DTO stability (Day 7, 2026-11-24)
 - [ ] Load test script (k6 or Gatling) exercising POST /matches/{id}/events concurrently
 - [ ] Chaos test: kill the Kafka broker mid-publish, verify the API still responds and the event is retried/DLQ'd
 - [x] Test coverage reporting via JaCoCo (Day 5, 2026-08-31)
