@@ -94,6 +94,13 @@ class LiveScoreIntegrationTest {
     }
 
     @Test
+    void openApiSpecIsExposed() {
+        ResponseEntity<String> response = rest.getForEntity("/v3/api-docs", String.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).contains("\"openapi\"").contains("Live Sports Score Service");
+    }
+
+    @Test
     void staleMatchUpdateFailsOptimisticLock() {
         ResponseEntity<MatchResponse> created = rest.postForEntity(
                 "/matches",

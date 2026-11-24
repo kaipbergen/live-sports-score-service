@@ -69,7 +69,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 ## Docs
 - [ ] API usage examples (curl) for each endpoint in docs/
 - [ ] Architecture decision record for the async-write / CQRS-lite design choice
-- [ ] OpenAPI/Swagger spec generation (springdoc-openapi)
+- [x] OpenAPI/Swagger spec generation (springdoc-openapi) (Day 7, 2026-11-24)
 - [ ] Sequence diagram doc for the event flow, extending the README's ASCII diagram
 
 ## Stretch
