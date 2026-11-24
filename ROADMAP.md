@@ -67,7 +67,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [x] Graceful shutdown draining in-flight HTTP requests (server.shutdown: graceful) (Day 6, 2026-09-04)
 
 ## Docs
-- [ ] API usage examples (curl) for each endpoint in docs/
+- [x] API usage examples (curl) for each endpoint in docs/ (Day 7, 2026-11-24)
 - [ ] Architecture decision record for the async-write / CQRS-lite design choice
 - [x] OpenAPI/Swagger spec generation (springdoc-openapi) (Day 7, 2026-11-24)
 - [ ] Sequence diagram doc for the event flow, extending the README's ASCII diagram
