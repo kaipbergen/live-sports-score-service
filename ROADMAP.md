@@ -61,7 +61,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [x] CODEOWNERS file (Day 5, 2026-08-31)
 
 ## Security & reliability
-- [ ] Rate limiting per client IP on POST /matches/{id}/events
+- [x] Rate limiting per client IP on POST /matches/{id}/events (Day 7, 2026-11-24)
 - [ ] Optional API key auth for write endpoints, env-gated
 - [x] Max request payload size limit (Day 2, 2026-08-17)
 - [x] Graceful shutdown draining in-flight HTTP requests (server.shutdown: graceful) (Day 6, 2026-09-04)

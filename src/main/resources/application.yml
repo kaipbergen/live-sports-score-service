@@ -64,6 +64,11 @@ app:
     consumer-shutdown-timeout-ms: 10000
   security:
     max-request-size-bytes: 2097152
+    rate-limit:
+      # Token bucket per client IP, scoped to POST /matches/{id}/events.
+      enabled: true
+      capacity: 20
+      refill-tokens-per-second: 5
 
 management:
   endpoints:
