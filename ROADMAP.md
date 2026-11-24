@@ -56,7 +56,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [x] .dockerignore file to shrink build context (Day 3, 2026-08-20)
 - [x] docker-compose healthchecks for Postgres and Kafka dependencies (Day 6, 2026-09-04)
 - [x] Makefile with common dev commands (run, test, docker-up) (Day 3, 2026-08-20)
-- [ ] CONTRIBUTING.md
+- [x] CONTRIBUTING.md (Day 7, 2026-11-24)
 - [x] LICENSE file (MIT) if missing (Day 5, 2026-08-31)
 - [x] CODEOWNERS file (Day 5, 2026-08-31)
 
@@ -103,3 +103,10 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
   (checks the healthcheck blocks exist in config and, if the stack is
   running, that both containers actually report healthy) since none
   existed before.
+- Day 7 (2026-11-24): The host ran critically low on disk mid-session,
+  which left the local Docker daemon unable to pull/run containers
+  (containerd blob I/O errors) for the rest of the run. `LiveScoreIntegrationTest`
+  (Testcontainers-based) couldn't be re-verified locally as a result - not a
+  code issue, GitHub Actions CI runs it on every push and isn't affected.
+  Everything else (compile, the 6 non-Testcontainers test classes, 21 tests)
+  was verified with `mvn test -Dtest='!LiveScoreIntegrationTest'`.
