@@ -69,6 +69,12 @@ app:
       enabled: true
       capacity: 20
       refill-tokens-per-second: 5
+    api-key:
+      # Off by default. Set API_KEY_AUTH_ENABLED=true and API_KEY=<secret> to
+      # require an X-API-Key header on POST/PATCH/PUT/DELETE under /matches.
+      enabled: ${API_KEY_AUTH_ENABLED:false}
+      header-name: X-API-Key
+      value: ${API_KEY:}
 
 management:
   endpoints:

@@ -8,6 +8,10 @@ An interactive, always-up-to-date version of this reference is also served by
 the app itself once it's running: Swagger UI at `/swagger-ui.html`, raw OpenAPI
 JSON at `/v3/api-docs`.
 
+If `API_KEY_AUTH_ENABLED=true` is set (off by default), every POST/PATCH/PUT/DELETE
+under `/matches` also requires an `X-API-Key: <API_KEY value>` header, or the call
+gets a `401`. Add `-H 'X-API-Key: ...'` to the write examples below when that's on.
+
 ## Create a match
 
 ```bash
