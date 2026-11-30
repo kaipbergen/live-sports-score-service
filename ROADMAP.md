@@ -38,7 +38,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [ ] Redis-backed score cache for hot matches
 
 ## Observability
-- [ ] Micrometer + Prometheus metrics for event processing throughput/latency
+- [x] Micrometer + Prometheus metrics for event processing throughput/latency (Day 8, 2026-11-30)
 - [ ] Structured JSON logging with correlation/trace IDs
 - [ ] Distributed tracing (Micrometer Tracing + OTel) across REST → Kafka → consumer
 - [x] Custom Actuator health indicator for Kafka connectivity (Day 3, 2026-08-20)
@@ -62,15 +62,15 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 
 ## Security & reliability
 - [x] Rate limiting per client IP on POST /matches/{id}/events (Day 7, 2026-11-24)
-- [ ] Optional API key auth for write endpoints, env-gated
+- [x] Optional API key auth for write endpoints, env-gated (Day 8, 2026-11-30)
 - [x] Max request payload size limit (Day 2, 2026-08-17)
 - [x] Graceful shutdown draining in-flight HTTP requests (server.shutdown: graceful) (Day 6, 2026-09-04)
 
 ## Docs
 - [x] API usage examples (curl) for each endpoint in docs/ (Day 7, 2026-11-24)
-- [ ] Architecture decision record for the async-write / CQRS-lite design choice
+- [x] Architecture decision record for the async-write / CQRS-lite design choice (Day 8, 2026-11-30)
 - [x] OpenAPI/Swagger spec generation (springdoc-openapi) (Day 7, 2026-11-24)
-- [ ] Sequence diagram doc for the event flow, extending the README's ASCII diagram
+- [x] Sequence diagram doc for the event flow, extending the README's ASCII diagram (Day 8, 2026-11-30)
 
 ## Stretch
 - [ ] Guidance + smoke test for running multiple app instances behind a load balancer
@@ -110,3 +110,12 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
   code issue, GitHub Actions CI runs it on every push and isn't affected.
   Everything else (compile, the 6 non-Testcontainers test classes, 21 tests)
   was verified with `mvn test -Dtest='!LiveScoreIntegrationTest'`.
+- Day 8 (2026-11-30): `LiveScoreIntegrationTest` still couldn't be
+  verified locally, this time for a different reason - this host's
+  Docker Desktop rejects `confluentinc/cp-kafka:7.6.1`'s container start
+  with `unable to find user appuser: no matching entries in passwd file`,
+  reproduced on a clean checkout before any of today's changes, so it's
+  this machine's Docker config, not the code. `mvn test
+  -Dtest='!LiveScoreIntegrationTest'` (31 tests) passed. GitHub Actions
+  CI runs the full suite including this test on every push and isn't
+  affected.
