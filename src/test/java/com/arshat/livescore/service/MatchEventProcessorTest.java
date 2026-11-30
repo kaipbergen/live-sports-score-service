@@ -11,6 +11,7 @@ import com.arshat.livescore.exception.NotFoundException;
 import com.arshat.livescore.repository.EventRepository;
 import com.arshat.livescore.repository.MatchRepository;
 import com.arshat.livescore.repository.ScoreRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,6 +39,7 @@ class MatchEventProcessorTest {
     @Mock
     private EventRepository eventRepository;
 
+    private SimpleMeterRegistry meterRegistry;
     private MatchEventProcessor processor;
 
     private Match match;
@@ -45,7 +47,8 @@ class MatchEventProcessorTest {
 
     @BeforeEach
     void setUp() {
-        processor = new MatchEventProcessor(matchRepository, scoreRepository, eventRepository);
+        meterRegistry = new SimpleMeterRegistry();
+        processor = new MatchEventProcessor(matchRepository, scoreRepository, eventRepository, meterRegistry);
         match = new Match("Zenit", "Spartak", Instant.now());
         score = new Score(match);
     }
@@ -107,6 +110,45 @@ class MatchEventProcessorTest {
 
         assertThatThrownBy(() -> processor.process(message))
                 .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void recordsAppliedOutcomeMetricsForASuccessfullyProcessedEvent() {
+        MatchEventMessage message = goal(TeamSide.HOME);
+        when(eventRepository.existsByExternalId(message.eventId())).thenReturn(false);
+        when(matchRepository.findById(1L)).thenReturn(Optional.of(match));
+        when(scoreRepository.findWithLockByMatchId(any())).thenReturn(Optional.of(score));
+
+        processor.process(message);
+
+        assertThat(meterRegistry.counter("match.events.processed", "event.type", "GOAL", "outcome", "applied")
+                .count()).isEqualTo(1.0);
+        assertThat(meterRegistry.get("match.events.processing")
+                .tag("event.type", "GOAL").tag("outcome", "applied")
+                .timer().count()).isEqualTo(1);
+    }
+
+    @Test
+    void recordsSkippedOutcomeMetricsForADuplicateEvent() {
+        MatchEventMessage message = goal(TeamSide.HOME);
+        when(eventRepository.existsByExternalId(message.eventId())).thenReturn(true);
+
+        processor.process(message);
+
+        assertThat(meterRegistry.counter("match.events.processed", "event.type", "GOAL", "outcome", "skipped")
+                .count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void recordsFailedOutcomeMetricsWhenProcessingThrows() {
+        MatchEventMessage message = goal(TeamSide.HOME);
+        when(eventRepository.existsByExternalId(message.eventId())).thenReturn(false);
+        when(matchRepository.findById(1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> processor.process(message)).isInstanceOf(NotFoundException.class);
+
+        assertThat(meterRegistry.counter("match.events.processed", "event.type", "GOAL", "outcome", "failed")
+                .count()).isEqualTo(1.0);
     }
 
     private MatchEventMessage goal(TeamSide side) {
