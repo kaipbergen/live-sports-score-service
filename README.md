@@ -43,6 +43,7 @@ Kafka (+ Zookeeper), Docker Compose, JUnit 5, Mockito, Testcontainers.
 
 Writes are async (the API answers `202 Accepted`), reads go straight to the DB. It's a
 lightweight CQRS split: commands travel through the broker, queries hit the store directly.
+Why, and what it costs: [`docs/adr/0001-async-write-cqrs-lite.md`](docs/adr/0001-async-write-cqrs-lite.md).
 
 ## Domain model
 
