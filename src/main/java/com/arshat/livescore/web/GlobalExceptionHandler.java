@@ -1,6 +1,8 @@
 package com.arshat.livescore.web;
 
 import com.arshat.livescore.exception.NotFoundException;
+import com.arshat.livescore.logging.CorrelationIdContext;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -10,6 +12,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 
 @RestControllerAdvice
@@ -63,7 +66,20 @@ public class GlobalExceptionHandler {
         return error(details);
     }
 
+    /**
+     * Includes the request's correlation id (see CorrelationIdFilter) when one
+     * is in scope, so a caller reporting an error can hand back a single id
+     * that's also in the X-Correlation-Id response header and every server
+     * log line for the request - no need to correlate by timestamp.
+     */
     private Map<String, Object> error(String message) {
-        return Map.of("error", message, "timestamp", Instant.now().toString());
+        Map<String, Object> body = new HashMap<>();
+        body.put("error", message);
+        body.put("timestamp", Instant.now().toString());
+        String correlationId = MDC.get(CorrelationIdContext.MDC_KEY);
+        if (correlationId != null) {
+            body.put("correlationId", correlationId);
+        }
+        return body;
     }
 }
