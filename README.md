@@ -124,6 +124,11 @@ mvn test
   a crash between the DB write and the commit replays the record instead of losing it.
 - **`202 Accepted` instead of `200`** — the API is honest that the event was *accepted*,
   not applied yet; the state becomes consistent asynchronously (eventual consistency).
+- **Structured JSON logging with a correlation id** — every log line is a JSON object
+  (`logback-spring.xml`); `CorrelationIdFilter` tags each request with an
+  `X-Correlation-Id` (generated, or echoed back if the caller sent one) that rides
+  along as a Kafka header so `MatchEventConsumer`'s processing logs - emitted later,
+  on a different thread - can be tied back to the request that produced the event.
 - Records for DTOs, constructor injection everywhere, `open-in-view: false`.
 
 ## What I'd add next

@@ -12,6 +12,20 @@ If `API_KEY_AUTH_ENABLED=true` is set (off by default), every POST/PATCH/PUT/DEL
 under `/matches` also requires an `X-API-Key: <API_KEY value>` header, or the call
 gets a `401`. Add `-H 'X-API-Key: ...'` to the write examples below when that's on.
 
+Every response carries an `X-Correlation-Id` header - either the one you sent in
+on the request, or a generated UUID if you didn't send one. It shows up in every
+server log line for that request (and, for `POST /matches/{id}/events`, in the
+consumer's processing logs too, once the event reaches Kafka) and in the body of
+any error response, so you can hand a support request a single id instead of a
+timestamp:
+
+```bash
+curl -s -X POST http://localhost:8080/matches \
+  -H 'Content-Type: application/json' \
+  -H 'X-Correlation-Id: my-own-trace-id' \
+  -d '{"homeTeam": "Zenit", "awayTeam": "CSKA", "startTime": "2026-07-20T18:00:00Z"}'
+```
+
 ## Create a match
 
 ```bash

@@ -1,5 +1,60 @@
 # Dev log
 
+## 2026-12-04
+
+Picked up the top "ideas for next time" item from last session: structured
+JSON logging with correlation/trace IDs (`ROADMAP.md` Observability).
+
+- **Structured JSON logging** - `logback-spring.xml` + `logstash-logback-encoder`
+  switch console output to one JSON object per line (timestamp, level, logger,
+  message, thread, MDC), so logs are queryable in whatever aggregator reads
+  stdout instead of needing a regex over plain text.
+- **Correlation id, end to end** - `CorrelationIdFilter` tags every HTTP
+  request with an `X-Correlation-Id` (the caller's, or a generated UUID),
+  puts it in the MDC so it's on every log line for the request, and echoes
+  it back in the response header. `MatchEventProducer` reads it off the MDC
+  and attaches it to the outgoing Kafka record as a raw header;
+  `MatchEventConsumer` restores it into the MDC before processing, so a
+  `match.events.processing` "failed" sample (added Day 8) can finally be
+  traced back to the request that produced it - the concrete gap flagged
+  as the motivation for this item.
+- **Correlation id on error responses** - `GlobalExceptionHandler` includes
+  it in the JSON error body when one is in scope, so a caller reporting a
+  problem can hand back one id instead of a timestamp to grep for.
+
+### Environment notes
+
+- Docker is unavailable on this host today (`docker info` fails outright),
+  so `LiveScoreIntegrationTest` (Testcontainers) couldn't be attempted -
+  same underlying constraint as the last two sessions, not a code issue;
+  GitHub Actions CI runs it on every push. This also ruled out anything
+  requiring a running stack (a k6/load-test script couldn't have been
+  verified either, so it wasn't added this session - would rather leave it
+  for a day this host can actually run one).
+- New, separate issue: JaCoCo 0.8.12's on-the-fly instrumentation of
+  Mockito's generated mock classes fails with `Unsupported class file major
+  version 70` on this host's JDK. It prints as an error during `mvn test`
+  but doesn't fail the build or any test - coverage reporting for mocked
+  classes is degraded locally, test results are unaffected.
+- `mvn test -Dtest='!LiveScoreIntegrationTest'` passed all 40 tests (31
+  before this session + 9 new: 3 for `CorrelationIdFilter`, 2 for the
+  correlation-id header on `MatchEventProducer`, 2 more for
+  `MatchEventConsumer`'s MDC restore/clear, 2 for the error-body addition).
+
+### Ideas for next time
+
+- Transactional outbox pattern for the producer side - still the biggest
+  open item, and now has a second concrete argument for it: an outbox
+  record could carry the correlation id itself, instead of relying on it
+  surviving only in the MDC of the request thread between validation and
+  the (currently fire-and-forget) `kafkaTemplate.send`.
+- Once this host (or CI) can run a live stack, add the k6 load test script
+  for `POST /matches/{id}/events` from the Testing section - couldn't
+  verify it locally this time, so it wasn't added unverified.
+- Re-run the full `mvn test` (with Testcontainers) once this host's Docker
+  is back, to confirm the correlation id actually round-trips end-to-end
+  through a real Kafka broker, not just in the unit tests.
+
 ## 2026-11-24
 
 Picked up five scoped, unchecked items from `ROADMAP.md` (Day 7):

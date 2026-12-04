@@ -39,7 +39,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 
 ## Observability
 - [x] Micrometer + Prometheus metrics for event processing throughput/latency (Day 8, 2026-11-30)
-- [ ] Structured JSON logging with correlation/trace IDs
+- [x] Structured JSON logging with correlation/trace IDs (Day 9, 2026-12-04)
 - [ ] Distributed tracing (Micrometer Tracing + OTel) across REST → Kafka → consumer
 - [x] Custom Actuator health indicator for Kafka connectivity (Day 3, 2026-08-20)
 - [x] /actuator/info populated with build/version metadata (Day 2, 2026-08-17)
@@ -119,3 +119,14 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
   -Dtest='!LiveScoreIntegrationTest'` (31 tests) passed. GitHub Actions
   CI runs the full suite including this test on every push and isn't
   affected.
+- Day 9 (2026-12-04): Docker is unavailable on this host at all today
+  (`docker info` fails outright), so `LiveScoreIntegrationTest` couldn't
+  be attempted, same underlying constraint as the last two days, not a
+  code issue - GitHub Actions CI runs it on every push. Also hit a new,
+  separate issue: JaCoCo 0.8.12's on-the-fly instrumentation of Mockito's
+  generated mock classes fails with `Unsupported class file major version
+  70` (this host's JDK is newer than JaCoCo 0.8.12 can instrument), which
+  prints as an error during `mvn test` but doesn't fail the build or any
+  test - coverage reporting for mocked classes is degraded on this host,
+  the test results themselves are unaffected. `mvn test
+  -Dtest='!LiveScoreIntegrationTest'` (40 tests) passed.
