@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    One JSON object per log line (timestamp, level, logger, message, thread,
+    MDC, stack trace), so logs are queryable in whatever aggregator reads
+    stdout instead of needing a regex to pick fields out of plain text.
+    correlationId (CorrelationIdFilter for the HTTP request, restored by
+    MatchEventConsumer from the Kafka header for async processing) ends up
+    in every line for a request/message, including ones from `request`-scoped
+    filters that run after it, via the MDC.
+-->
+<configuration>
+    <appender name="CONSOLE_JSON" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <fieldNames>
+                <timestamp>timestamp</timestamp>
+                <message>message</message>
+                <logger>logger</logger>
+                <thread>thread</thread>
+                <level>level</level>
+                <levelValue>[ignore]</levelValue>
+                <version>[ignore]</version>
+            </fieldNames>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE_JSON"/>
+    </root>
+
+    <logger name="com.arshat.livescore" level="INFO"/>
+</configuration>
