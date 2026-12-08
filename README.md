@@ -9,7 +9,7 @@ beyond tutorial-level examples — closer to how you'd actually structure an eve
 service.
 
 **Stack:** Java 21, Spring Boot 3.5, Spring Data JPA, Spring Kafka, PostgreSQL 16,
-Kafka (+ Zookeeper), Docker Compose, JUnit 5, Mockito, Testcontainers.
+Kafka (+ Zookeeper), Redis, Docker Compose, JUnit 5, Mockito, Testcontainers.
 
 ## Architecture
 
@@ -46,6 +46,11 @@ lightweight CQRS split: commands travel through the broker, queries hit the stor
 Why, and what it costs: [`docs/adr/0001-async-write-cqrs-lite.md`](docs/adr/0001-async-write-cqrs-lite.md).
 The same flow over time, including redelivery and the retry/DLQ path:
 [`docs/sequence-diagram.md`](docs/sequence-diagram.md).
+
+`GET /matches/{id}/score` is cached in Redis (10s TTL as a safety net) and explicitly
+evicted by `MatchEventProcessor` the moment a GOAL/MATCH_STARTED/MATCH_FINISHED event is
+applied, so a hot match's score reads don't have to hit Postgres on every poll while
+staying consistent with the latest processed event.
 
 ## Domain model
 

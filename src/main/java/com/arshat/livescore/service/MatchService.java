@@ -18,6 +18,7 @@ import com.arshat.livescore.kafka.MatchEventProducer;
 import com.arshat.livescore.repository.EventRepository;
 import com.arshat.livescore.repository.MatchRepository;
 import com.arshat.livescore.repository.ScoreRepository;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,10 @@ import java.util.UUID;
 
 @Service
 public class MatchService {
+
+    /** Cache name for ScoreResponse reads, keyed by matchId - see CacheConfig
+     *  and the explicit eviction in MatchEventProcessor. */
+    public static final String SCORES_CACHE = "scores";
 
     private final MatchRepository matchRepository;
     private final ScoreRepository scoreRepository;
@@ -111,6 +116,7 @@ public class MatchService {
         matchRepository.delete(match);
     }
 
+    @Cacheable(cacheNames = SCORES_CACHE, key = "#matchId")
     @Transactional(readOnly = true)
     public ScoreResponse getScore(Long matchId) {
         Match match = requireMatch(matchId);

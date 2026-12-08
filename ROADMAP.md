@@ -35,7 +35,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 
 ## Real-time delivery
 - [ ] WebSocket/SSE endpoint pushing live score updates instead of polling
-- [ ] Redis-backed score cache for hot matches
+- [x] Redis-backed score cache for hot matches (Day 10, 2026-12-08)
 
 ## Observability
 - [x] Micrometer + Prometheus metrics for event processing throughput/latency (Day 8, 2026-11-30)

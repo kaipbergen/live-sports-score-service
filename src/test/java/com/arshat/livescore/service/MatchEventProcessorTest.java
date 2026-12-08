@@ -17,6 +17,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.cache.Cache;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -40,6 +44,7 @@ class MatchEventProcessorTest {
     private EventRepository eventRepository;
 
     private SimpleMeterRegistry meterRegistry;
+    private ConcurrentMapCacheManager cacheManager;
     private MatchEventProcessor processor;
 
     private Match match;
@@ -48,9 +53,21 @@ class MatchEventProcessorTest {
     @BeforeEach
     void setUp() {
         meterRegistry = new SimpleMeterRegistry();
-        processor = new MatchEventProcessor(matchRepository, scoreRepository, eventRepository, meterRegistry);
+        cacheManager = new ConcurrentMapCacheManager(MatchService.SCORES_CACHE);
+        processor = new MatchEventProcessor(
+                matchRepository, scoreRepository, eventRepository, meterRegistry, cacheManager);
         match = new Match("Zenit", "Spartak", Instant.now());
         score = new Score(match);
+    }
+
+    private void seedScoreCacheEntry(Long matchId) {
+        requireScoresCache().put(matchId, "stale-cached-response");
+    }
+
+    private Cache requireScoresCache() {
+        Cache cache = cacheManager.getCache(MatchService.SCORES_CACHE);
+        assertThat(cache).isNotNull();
+        return cache;
     }
 
     @Test
@@ -100,6 +117,86 @@ class MatchEventProcessorTest {
         processor.process(message);
 
         assertThat(match.getStatus()).isEqualTo(MatchStatus.LIVE);
+    }
+
+    @Test
+    void goalEvictsTheCachedScoreForTheMatch() {
+        seedScoreCacheEntry(1L);
+        MatchEventMessage message = goal(TeamSide.HOME);
+        when(eventRepository.existsByExternalId(message.eventId())).thenReturn(false);
+        when(matchRepository.findById(1L)).thenReturn(Optional.of(match));
+        when(scoreRepository.findWithLockByMatchId(any())).thenReturn(Optional.of(score));
+
+        processor.process(message);
+
+        assertThat(requireScoresCache().get(1L)).isNull();
+    }
+
+    @Test
+    void matchStartedEvictsTheCachedScoreForTheMatch() {
+        seedScoreCacheEntry(1L);
+        MatchEventMessage message = new MatchEventMessage(
+                UUID.randomUUID(), 1L, EventType.MATCH_STARTED, null, null, 1, Instant.now());
+        when(eventRepository.existsByExternalId(message.eventId())).thenReturn(false);
+        when(matchRepository.findById(1L)).thenReturn(Optional.of(match));
+
+        processor.process(message);
+
+        assertThat(requireScoresCache().get(1L)).isNull();
+    }
+
+    @Test
+    void matchFinishedEvictsTheCachedScoreForTheMatch() {
+        seedScoreCacheEntry(1L);
+        MatchEventMessage message = new MatchEventMessage(
+                UUID.randomUUID(), 1L, EventType.MATCH_FINISHED, null, null, 90, Instant.now());
+        when(eventRepository.existsByExternalId(message.eventId())).thenReturn(false);
+        when(matchRepository.findById(1L)).thenReturn(Optional.of(match));
+
+        processor.process(message);
+
+        assertThat(match.getStatus()).isEqualTo(MatchStatus.FINISHED);
+        assertThat(requireScoresCache().get(1L)).isNull();
+    }
+
+    @Test
+    void withinAnActiveTransactionCacheEvictionIsDeferredUntilAfterCommit() {
+        seedScoreCacheEntry(1L);
+        MatchEventMessage message = goal(TeamSide.HOME);
+        when(eventRepository.existsByExternalId(message.eventId())).thenReturn(false);
+        when(matchRepository.findById(1L)).thenReturn(Optional.of(match));
+        when(scoreRepository.findWithLockByMatchId(any())).thenReturn(Optional.of(score));
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            processor.process(message);
+
+            // Not evicted yet - the transaction hasn't committed, so a reader
+            // racing in here must not be left with a stale cache entry that
+            // never gets invalidated.
+            assertThat(requireScoresCache().get(1L)).isNotNull();
+
+            for (TransactionSynchronization synchronization : TransactionSynchronizationManager.getSynchronizations()) {
+                synchronization.afterCommit();
+            }
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+
+        assertThat(requireScoresCache().get(1L)).isNull();
+    }
+
+    @Test
+    void cardEventsDoNotTouchTheScoreCache() {
+        seedScoreCacheEntry(1L);
+        MatchEventMessage message = new MatchEventMessage(
+                UUID.randomUUID(), 1L, EventType.YELLOW_CARD, TeamSide.HOME, "Player", 30, Instant.now());
+        when(eventRepository.existsByExternalId(message.eventId())).thenReturn(false);
+        when(matchRepository.findById(1L)).thenReturn(Optional.of(match));
+
+        processor.process(message);
+
+        assertThat(requireScoresCache().get(1L)).isNotNull();
     }
 
     @Test

@@ -13,8 +13,12 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Consumer-side business logic: persists the event and applies its effect on
@@ -29,15 +33,18 @@ public class MatchEventProcessor {
     private final ScoreRepository scoreRepository;
     private final EventRepository eventRepository;
     private final MeterRegistry meterRegistry;
+    private final CacheManager cacheManager;
 
     public MatchEventProcessor(MatchRepository matchRepository,
                                ScoreRepository scoreRepository,
                                EventRepository eventRepository,
-                               MeterRegistry meterRegistry) {
+                               MeterRegistry meterRegistry,
+                               CacheManager cacheManager) {
         this.matchRepository = matchRepository;
         this.scoreRepository = scoreRepository;
         this.eventRepository = eventRepository;
         this.meterRegistry = meterRegistry;
+        this.cacheManager = cacheManager;
     }
 
     @Transactional
@@ -68,16 +75,55 @@ public class MatchEventProcessor {
                             .orElseThrow(() -> new NotFoundException(
                                     "Score not found for match " + match.getId()));
                     score.addGoal(message.team());
+                    scheduleScoreCacheEviction(message.matchId());
                 }
-                case MATCH_STARTED -> match.setStatus(MatchStatus.LIVE);
-                case MATCH_FINISHED -> match.setStatus(MatchStatus.FINISHED);
+                case MATCH_STARTED -> {
+                    match.setStatus(MatchStatus.LIVE);
+                    scheduleScoreCacheEviction(message.matchId());
+                }
+                case MATCH_FINISHED -> {
+                    match.setStatus(MatchStatus.FINISHED);
+                    scheduleScoreCacheEviction(message.matchId());
+                }
                 default -> {
-                    // cards and substitutions only need to be recorded
+                    // cards and substitutions don't affect ScoreResponse, no eviction needed
                 }
             }
             outcome = "applied";
         } finally {
             recordMetrics(message, outcome, sample);
+        }
+    }
+
+    /**
+     * MatchService.getScore is @Cacheable, but that annotation only applies
+     * through calls to the method's Spring proxy - this consumer-side write
+     * path bypasses MatchService entirely, so the cache entry has to be
+     * invalidated explicitly here instead.
+     *
+     * Deferred to afterCommit(): evicting inline, before this @Transactional
+     * method's changes are actually committed, would leave a window where a
+     * concurrent getScore() call re-populates the cache with the
+     * about-to-be-stale pre-update value - which then nothing would ever
+     * evict again before its TTL.
+     */
+    private void scheduleScoreCacheEviction(Long matchId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            evictScoreCache(matchId);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                evictScoreCache(matchId);
+            }
+        });
+    }
+
+    private void evictScoreCache(Long matchId) {
+        Cache cache = cacheManager.getCache(MatchService.SCORES_CACHE);
+        if (cache != null) {
+            cache.evict(matchId);
         }
     }
 
