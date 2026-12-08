@@ -13,9 +13,12 @@ import com.arshat.livescore.dto.ScoreResponse;
 import com.arshat.livescore.dto.UpdateMatchStatusRequest;
 import com.arshat.livescore.service.MatchService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -33,7 +36,13 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/matches")
+@Validated
 public class MatchController {
+
+    // Caps a single page response to a sane size: without this, a client
+    // passing e.g. size=2_000_000 would make the repository load that many
+    // rows into memory in one query.
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final MatchService matchService;
 
@@ -58,8 +67,8 @@ public class MatchController {
 
     @GetMapping
     public PageResponse<MatchResponse> getMatches(@RequestParam(required = false) MatchStatus status,
-                                                   @RequestParam(defaultValue = "0") int page,
-                                                   @RequestParam(defaultValue = "20") int size) {
+                                                   @RequestParam(defaultValue = "0") @Min(0) int page,
+                                                   @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_PAGE_SIZE) int size) {
         return matchService.getMatches(PageRequest.of(page, size), status);
     }
 
@@ -96,8 +105,8 @@ public class MatchController {
     @GetMapping("/{id}/events")
     public PageResponse<EventResponse> getEvents(@PathVariable Long id,
                                                   @RequestParam(required = false) EventType type,
-                                                  @RequestParam(defaultValue = "0") int page,
-                                                  @RequestParam(defaultValue = "20") int size) {
+                                                  @RequestParam(defaultValue = "0") @Min(0) int page,
+                                                  @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_PAGE_SIZE) int size) {
         return matchService.getEvents(id, type, PageRequest.of(page, size));
     }
 }

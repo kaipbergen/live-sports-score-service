@@ -2,6 +2,7 @@ package com.arshat.livescore.web;
 
 import com.arshat.livescore.exception.NotFoundException;
 import com.arshat.livescore.logging.CorrelationIdContext;
+import jakarta.validation.ConstraintViolationException;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -61,6 +62,21 @@ public class GlobalExceptionHandler {
     public Map<String, Object> handleValidation(MethodArgumentNotValidException ex) {
         String details = ex.getBindingResult().getFieldErrors().stream()
                 .map(fe -> fe.getField() + ": " + fe.getDefaultMessage())
+                .reduce((a, b) -> a + "; " + b)
+                .orElse("validation failed");
+        return error(details);
+    }
+
+    /**
+     * Thrown for @Validated constraints on @RequestParam/@PathVariable method
+     * parameters (e.g. page/size bounds on the list endpoints) - a different
+     * exception type than body validation's MethodArgumentNotValidException.
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Map<String, Object> handleConstraintViolation(ConstraintViolationException ex) {
+        String details = ex.getConstraintViolations().stream()
+                .map(v -> v.getPropertyPath() + ": " + v.getMessage())
                 .reduce((a, b) -> a + "; " + b)
                 .orElse("validation failed");
         return error(details);
