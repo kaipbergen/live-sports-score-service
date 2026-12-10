@@ -147,3 +147,71 @@ this test on every push and isn't affected by this machine's Docker state.
 - Re-run the full `mvn test` (with Testcontainers) once this host's Docker
   Desktop can start `confluentinc/cp-kafka:7.6.1` again, to confirm the new
   metrics and API key filter behave correctly end-to-end.
+
+## 2026-12-10
+
+Picked up the top "ideas for next time" item from two sessions back:
+transactional outbox pattern for the producer side (`ROADMAP.md` Kafka &
+consumer resilience), the concrete gap `docs/adr/0001-async-write-cqrs-lite.md`
+had flagged but left open - `MatchEventProducer.send` was fire-and-forget,
+so a publish failure after the request thread's validation was only ever
+logged, with the caller's `202` already on the wire.
+
+- **Outbox schema + persistence** - `outbox_events` (Flyway `V2`),
+  `OutboxEvent`/`OutboxStatus`, `OutboxEventRepository`.
+- **Publish goes through the outbox, not Kafka directly** -
+  `MatchService.publishEvent` now writes a `PENDING` row in the same local
+  transaction as its validation instead of calling the producer.
+  `OutboxRelayPublisher` is the only remaining caller of
+  `MatchEventProducer.send` (which now returns the send future instead of
+  being void, so the relay can wait on it): success marks the row `SENT`,
+  failure retries from the next poll up to `app.outbox.max-attempts`
+  before the row is marked `FAILED` for an operator to look at - the same
+  retry-then-give-up shape the consumer side already uses for its dead
+  letter topic.
+- **Outbox backlog gauge** - `OutboxBacklogMetrics` exposes
+  `outbox.backlog` (tags `status=pending`/`status=failed`) on
+  `/actuator/prometheus`, same "computed on demand" pattern as the
+  existing `kafka.consumer.lag` gauge, so a stalled relay or a row that
+  exceeded the retry budget doesn't require querying the table directly to
+  notice.
+- **Tests** - `MatchServiceTest` (outbox write: payload round-trips,
+  validation still rejects a finished match / a team-less GOAL / an
+  unknown match without touching the outbox) and
+  `OutboxRelayPublisherTest` (publish → `SENT`, failure → retry while under
+  the attempt budget, failure at the budget → `FAILED`).
+- **Docs** - README architecture diagram and design-decisions list updated
+  for the new publish path (and its stale "What I'd add next" section,
+  which still listed three already-shipped items, cleaned up while I was
+  in there); the ADR's open gap marked resolved, with its new cost (relay
+  poll latency, a silently-growing backlog if nobody watches the gauge)
+  written down instead of just declaring it fixed.
+
+### Environment note
+
+`LiveScoreIntegrationTest` (Testcontainers) still can't start
+`confluentinc/cp-kafka:7.6.1` on this host ("unable to find user appuser:
+no matching entries in passwd file") - the same issue noted on Day 8/9,
+reproduced again on a clean checkout (stashing all of today's changes,
+including the new untracked files) before touching any code, so it's this
+machine's Docker config, not these changes. `mvn test
+-Dtest='!LiveScoreIntegrationTest'` passed all 63 tests (54 before today +
+9 new: 4 for `MatchServiceTest`, 4 for `OutboxRelayPublisherTest`, 1 for
+`OutboxBacklogMetricsTest`). GitHub Actions CI runs the full suite
+including this test on every push and isn't affected by this machine's
+Docker state.
+
+### Ideas for next time
+
+- Distributed tracing (Micrometer Tracing + OTel) across REST → outbox →
+  Kafka → consumer - the correlation id already threads through every hop
+  by hand; proper spans would replace that with something queryable.
+- `OutboxRelayPublisher` is single-instance-safe but not multi-instance-safe:
+  two app instances would both poll the same `PENDING` rows with no
+  locking between them. Not a problem today (one instance), but worth a
+  `SELECT ... FOR UPDATE SKIP LOCKED`-style claim step before this service
+  ever runs more than one replica.
+- Day 10's Redis cache commit landed without a DEVLOG entry - noticed
+  while reading back through this file for context; not re-litigating it
+  now, just flagging the gap for whoever's doing the next retrospective
+  pass.

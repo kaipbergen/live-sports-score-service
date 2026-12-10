@@ -24,7 +24,7 @@ Progress is tracked by checking items off below (`- [ ]` → `- [x] (Day N, YYYY
 - [x] Manual ack mode with explicit offset commit only after a successful DB write (Day 4, 2026-08-26)
 - [x] Consumer lag exposed via a custom Actuator/metrics endpoint (Day 4, 2026-08-26)
 - [x] Graceful consumer shutdown draining in-flight messages before exit (Day 5, 2026-08-31)
-- [ ] Transactional outbox pattern for the producer side, replacing the direct Kafka send in the request thread
+- [x] Transactional outbox pattern for the producer side, replacing the direct Kafka send in the request thread (Day 11, 2026-12-10)
 - [ ] Partition-aware horizontal scaling smoke test (two consumer instances, same group)
 
 ## Persistence

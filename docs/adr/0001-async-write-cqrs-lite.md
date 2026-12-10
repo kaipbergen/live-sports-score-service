@@ -96,19 +96,26 @@ correct, not incidental:
   and the README call out the `202` semantics, but there's no client-facing
   way yet to ask "did event X actually get applied, or is it dead
   lettered?" - the DLQ is operator-visible only.
-- `MatchEventProducer.send` is fire-and-forget: `KafkaTemplate.send(...)`
-  returns a future that `MatchService.publishEvent` never waits on, so a
-  publish failure (Kafka unreachable, serialization error) is only ever
-  logged (`whenComplete` → `log.error`) - the `POST` has already returned
-  `202` with an event ID by the time that failure happens. The caller is
-  told the event was accepted even on the run where it never made it onto
-  the topic at all, which is a strictly worse guarantee than the
-  at-least-once delivery the consumer side is built around. The open
-  "transactional outbox" item in `ROADMAP.md` (Kafka & consumer
-  resilience) is the fix: write the event to Postgres in the same
-  transaction as the triggering state change, publish from the outbox
-  table afterward, so a publish failure is retried from the outbox instead
-  of silently dropped after a `202`.
+- ~~`MatchEventProducer.send` is fire-and-forget~~ **Resolved**: `publishEvent`
+  no longer calls `MatchEventProducer.send` directly. It writes an
+  `OutboxEvent` row (`outbox_events`, status `PENDING`) in the same local
+  transaction as its validation; `OutboxRelayPublisher` polls that table on
+  a schedule (`app.outbox.poll-interval-ms`) and is now the only caller of
+  `MatchEventProducer.send`. A publish failure there increments the row's
+  attempt count and leaves it `PENDING` for the next poll, up to
+  `app.outbox.max-attempts` before it's marked `FAILED` - same
+  retry-then-give-up shape as the consumer-side dead letter topic. A crash
+  or a transient Kafka outage right after the `202` now delays the event
+  instead of silently dropping it. `outbox.backlog` (tags
+  `status=pending`/`status=failed`) on `/actuator/prometheus` makes a
+  stalled relay or a row that exceeded the retry budget visible without
+  querying the table directly.
+  This doesn't remove the second failure domain below (apply-time
+  failures are still only operator-visible via the DLQ) and it adds a new
+  one of its own: the relay poll interval is extra publish latency on top
+  of the request/Kafka latency, and a relay that's stuck (not crashed, just
+  not polling) grows `outbox.backlog{status="pending"}` without raising any
+  alarm on its own - it has to actually be watched.
 
 ## Alternatives considered
 
@@ -132,6 +139,6 @@ correct, not incidental:
   "Design decisions worth calling out".
 - `docs/api-examples.md` → the `202 Accepted` response shown for
   `POST /matches/{id}/events`.
-- `ROADMAP.md` → "Transactional outbox pattern for the producer side" and
-  "Redis-backed score cache for hot matches" (both follow directly from the
-  trade-offs above).
+- `ROADMAP.md` → "Transactional outbox pattern for the producer side" (done -
+  `OutboxEvent`/`OutboxRelayPublisher`) and "Redis-backed score cache for
+  hot matches" (both follow directly from the trade-offs above).

@@ -17,15 +17,20 @@ Kafka (+ Zookeeper), Redis, Docker Compose, JUnit 5, Mockito, Testcontainers.
                 ┌──────────────────────────── live-score-service ───────────────────────────┐
                 │                                                                           │
   POST /matches/{id}/events                                                                 │
-  ──────────────► MatchController ──► MatchService ──► MatchEventProducer ──┐               │
-                │                        (validation,                       │               │
-                │                         eventId=UUID)                     ▼               │
-                │                                                    Kafka topic            │
-                │                                                   "match-events"          │
-                │                                                (key = matchId → order     │
-                │                                                 preserved per match)       │
-                │                                                           │               │
-                │   MatchEventConsumer ◄────────────────────────────────────┘               │
+  ──────────────► MatchController ──► MatchService ──► outbox_events (PENDING)              │
+                │                        (validation,         │ same local transaction      │
+                │                         eventId=UUID)        ▼                            │
+                │                                     OutboxRelayPublisher (@Scheduled poll) │
+                │                                              │                            │
+                │                                              ▼                            │
+                │                                     MatchEventProducer ──┐                 │
+                │                                                          ▼                 │
+                │                                                   Kafka topic              │
+                │                                                  "match-events"            │
+                │                                               (key = matchId → order       │
+                │                                                preserved per match)         │
+                │                                                          │                 │
+                │   MatchEventConsumer ◄───────────────────────────────────┘               │
                 │        │  @KafkaListener                                                  │
                 │        ▼                                                                  │
                 │   MatchEventProcessor (@Transactional)                                    │
@@ -34,7 +39,7 @@ Kafka (+ Zookeeper), Redis, Docker Compose, JUnit 5, Mockito, Testcontainers.
                 │        │  3. GOAL → Score++ (SELECT FOR UPDATE)                            │
                 │        │     MATCH_STARTED/FINISHED → match status update                  │
                 │        ▼                                                                  │
-                │   PostgreSQL (matches, scores, events)                                    │
+                │   PostgreSQL (matches, scores, events, outbox_events)                      │
                 │        ▲                                                                  │
   GET /matches/{id}/score, /events                                                          │
   ──────────────► MatchController ──► MatchService ─┘                                       │
@@ -46,6 +51,15 @@ lightweight CQRS split: commands travel through the broker, queries hit the stor
 Why, and what it costs: [`docs/adr/0001-async-write-cqrs-lite.md`](docs/adr/0001-async-write-cqrs-lite.md).
 The same flow over time, including redelivery and the retry/DLQ path:
 [`docs/sequence-diagram.md`](docs/sequence-diagram.md).
+
+`POST /matches/{id}/events` doesn't call Kafka directly: `MatchService.publishEvent` writes
+an `OutboxEvent` row in the same local transaction as its validation, and `OutboxRelayPublisher`
+polls and publishes it afterward (`app.outbox.poll-interval-ms`), retrying on failure up to
+`app.outbox.max-attempts` before giving up on that row. This is what makes the publish step
+durable - a crash or a transient Kafka outage right after the `202` delays the event instead of
+silently dropping it, which a direct `KafkaTemplate.send` in the request thread cannot guarantee.
+Backlog size is exposed as `outbox.backlog` (tags `status=pending`/`status=failed`) on
+`/actuator/prometheus`.
 
 `GET /matches/{id}/score` is cached in Redis (10s TTL as a safety net) and explicitly
 evicted by `MatchEventProcessor` the moment a GOAL/MATCH_STARTED/MATCH_FINISHED event is
@@ -106,12 +120,19 @@ mvn test
 
 - `MatchEventProcessorTest` — unit tests for the consumer's business logic (Mockito):
   score increments, idempotency, status transitions.
+- `MatchServiceTest`/`OutboxRelayPublisherTest` — the outbox write path (validation,
+  payload serialization) and the relay's publish/retry/give-up logic, the producer side
+  counterpart to `MatchEventProcessorTest`.
 - `LiveScoreIntegrationTest` — end-to-end via Testcontainers (real Postgres and Kafka):
   REST → producer → Kafka → consumer → DB → REST, using Awaitility to assert on the
   async result.
 
 ## Design decisions worth calling out
 
+- **Transactional outbox for publishing** — `MatchService.publishEvent` writes to
+  `outbox_events`, not Kafka directly; `OutboxRelayPublisher` is the only thing that
+  calls `MatchEventProducer.send`. A publish failure retries from the outbox on the next
+  poll instead of being silently lost after the caller's `202`.
 - **Kafka key = matchId** — all events for a given match land on the same partition, so
   ordering within a match is guaranteed; different matches are processed in parallel
   (3 partitions).
@@ -138,8 +159,9 @@ mvn test
 
 ## What I'd add next
 
-- Flyway migrations instead of `ddl-auto: update`.
 - WebSocket/SSE so clients get score updates pushed instead of polling.
-- A score cache (Redis) for hot matches.
-- Prometheus-scrapable Micrometer metrics for event processing throughput/latency
-  (consumer lag itself is already exposed at `/actuator/metrics/kafka.consumer.lag`).
+- Distributed tracing (Micrometer Tracing + OTel) across REST → outbox → Kafka → consumer,
+  building on the correlation id that already threads through logs.
+- A load test script (k6/Gatling) exercising `POST /matches/{id}/events` concurrently.
+
+See `ROADMAP.md` for the full list.
