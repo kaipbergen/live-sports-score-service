@@ -4,6 +4,7 @@ import com.arshat.livescore.domain.Event;
 import com.arshat.livescore.domain.EventType;
 import com.arshat.livescore.domain.Match;
 import com.arshat.livescore.domain.MatchStatus;
+import com.arshat.livescore.domain.OutboxEvent;
 import com.arshat.livescore.domain.Score;
 import com.arshat.livescore.dto.CreateEventRequest;
 import com.arshat.livescore.dto.CreateMatchRequest;
@@ -14,10 +15,12 @@ import com.arshat.livescore.dto.PageResponse;
 import com.arshat.livescore.dto.ScoreResponse;
 import com.arshat.livescore.dto.UpdateMatchStatusRequest;
 import com.arshat.livescore.exception.NotFoundException;
-import com.arshat.livescore.kafka.MatchEventProducer;
 import com.arshat.livescore.repository.EventRepository;
 import com.arshat.livescore.repository.MatchRepository;
+import com.arshat.livescore.repository.OutboxEventRepository;
 import com.arshat.livescore.repository.ScoreRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -38,16 +41,19 @@ public class MatchService {
     private final MatchRepository matchRepository;
     private final ScoreRepository scoreRepository;
     private final EventRepository eventRepository;
-    private final MatchEventProducer producer;
+    private final OutboxEventRepository outboxEventRepository;
+    private final ObjectMapper objectMapper;
 
     public MatchService(MatchRepository matchRepository,
                         ScoreRepository scoreRepository,
                         EventRepository eventRepository,
-                        MatchEventProducer producer) {
+                        OutboxEventRepository outboxEventRepository,
+                        ObjectMapper objectMapper) {
         this.matchRepository = matchRepository;
         this.scoreRepository = scoreRepository;
         this.eventRepository = eventRepository;
-        this.producer = producer;
+        this.outboxEventRepository = outboxEventRepository;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional
@@ -135,9 +141,16 @@ public class MatchService {
     }
 
     /**
-     * Validates the request against current match state and publishes the event
-     * to Kafka. The DB state is updated asynchronously by the consumer.
+     * Validates the request against current match state and writes the event
+     * to the outbox table in the same local transaction - the actual Kafka
+     * publish happens afterward, out-of-band, via OutboxRelayPublisher. This
+     * is what makes the publish step durable: a crash or a Kafka outage right
+     * after this method returns can't lose the event, only delay it, since
+     * the row is already committed and will be retried from the outbox.
+     * The DB state (score, match status) is updated asynchronously by the
+     * consumer once the relay gets the event onto the topic.
      */
+    @Transactional
     public UUID publishEvent(Long matchId, CreateEventRequest request) {
         Match match = requireMatch(matchId);
         if (match.getStatus() == MatchStatus.FINISHED) {
@@ -155,8 +168,20 @@ public class MatchService {
                 request.minute(),
                 Instant.now()
         );
-        producer.send(message);
+        outboxEventRepository.save(new OutboxEvent(message.eventId(), matchId, serialize(message)));
         return message.eventId();
+    }
+
+    private String serialize(MatchEventMessage message) {
+        try {
+            return objectMapper.writeValueAsString(message);
+        } catch (JsonProcessingException e) {
+            // MatchEventMessage is a plain record of primitives/enums/UUID/Instant -
+            // not expected to ever fail to serialize; wrapped as unchecked so
+            // publishEvent's signature doesn't leak a Jackson-specific checked
+            // exception to its callers.
+            throw new IllegalStateException("Failed to serialize match event " + message.eventId(), e);
+        }
     }
 
     private Match requireMatch(Long matchId) {

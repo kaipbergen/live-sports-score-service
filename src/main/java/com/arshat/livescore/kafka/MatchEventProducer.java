@@ -10,10 +10,12 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 @Component
 public class MatchEventProducer {
@@ -37,8 +39,11 @@ public class MatchEventProducer {
      * so MatchEventConsumer can restore it into the MDC and tie its processing
      * logs - possibly emitted much later, on a different thread - back to the
      * HTTP request that produced the event.
+     *
+     * Returns the send future so OutboxRelayPublisher (the only caller) can
+     * wait on it to decide whether to mark the outbox row sent or retry it.
      */
-    public void send(MatchEventMessage message) {
+    public CompletableFuture<SendResult<String, MatchEventMessage>> send(MatchEventMessage message) {
         String correlationId = MDC.get(CorrelationIdContext.MDC_KEY);
         List<Header> headers = correlationId == null
                 ? List.of()
@@ -48,7 +53,7 @@ public class MatchEventProducer {
         ProducerRecord<String, MatchEventMessage> record = new ProducerRecord<>(
                 topic, null, message.matchId().toString(), message, headers);
 
-        kafkaTemplate.send(record)
+        return kafkaTemplate.send(record)
                 .whenComplete((result, ex) -> {
                     if (correlationId != null) {
                         MDC.put(CorrelationIdContext.MDC_KEY, correlationId);

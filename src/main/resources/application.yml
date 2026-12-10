@@ -76,6 +76,17 @@ app:
     # How long container.stop() waits, on shutdown, for the consumer thread to
     # finish processing + acking whatever record it's currently on.
     consumer-shutdown-timeout-ms: 10000
+  outbox:
+    # OutboxRelayPublisher poll cadence - how long a committed event can sit
+    # before it's actually sent to Kafka.
+    poll-interval-ms: 500
+    # How long the relay waits for a single publish before treating it as a
+    # failed attempt.
+    publish-timeout-ms: 5000
+    # Attempts (including the first) before a row is marked FAILED and the
+    # relay stops retrying it - an operator has to intervene past this point,
+    # same philosophy as the consumer-side dead letter topic above.
+    max-attempts: 5
   security:
     max-request-size-bytes: 2097152
     rate-limit:

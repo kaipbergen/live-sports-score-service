@@ -4,9 +4,9 @@ import com.arshat.livescore.config.CacheConfig;
 import com.arshat.livescore.domain.Match;
 import com.arshat.livescore.domain.Score;
 import com.arshat.livescore.dto.ScoreResponse;
-import com.arshat.livescore.kafka.MatchEventProducer;
 import com.arshat.livescore.repository.EventRepository;
 import com.arshat.livescore.repository.MatchRepository;
+import com.arshat.livescore.repository.OutboxEventRepository;
 import com.arshat.livescore.repository.ScoreRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -63,13 +63,13 @@ class ScoreCacheIntegrationTest {
         matchRepository = mock(MatchRepository.class);
         scoreRepository = mock(ScoreRepository.class);
         EventRepository eventRepository = mock(EventRepository.class);
-        MatchEventProducer producer = mock(MatchEventProducer.class);
+        OutboxEventRepository outboxEventRepository = mock(OutboxEventRepository.class);
 
         context = new AnnotationConfigApplicationContext();
         context.registerBean(MatchRepository.class, () -> matchRepository);
         context.registerBean(ScoreRepository.class, () -> scoreRepository);
         context.registerBean(EventRepository.class, () -> eventRepository);
-        context.registerBean(MatchEventProducer.class, () -> producer);
+        context.registerBean(OutboxEventRepository.class, () -> outboxEventRepository);
         context.register(TestRedisConfig.class, CacheConfig.class, MatchService.class);
         context.refresh();
 
